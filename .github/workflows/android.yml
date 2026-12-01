@@ -1,0 +1,51 @@
+
+name: Generar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Control_de_Viajes_Android_completo_v2.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extraer proyecto Android
+        run: |
+          mkdir -p android-src
+          unzip -q Control_de_Viajes_Android_completo_v2.zip -d android-src
+          PROJECT_DIR=$(dirname "$(find android-src -name settings.gradle.kts -print -quit)")
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "No se encontró el proyecto Android dentro del ZIP"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Compilar APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Control-de-Viajes-APK
+          path: android-src/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
